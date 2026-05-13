@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+
+<title>CGW — Spatial Audio (Variant 19, Highshelf Filter)</title>
+<style>
+    body { background-color: #EEEEEE; font-family: sans-serif; }
+    #controls, #sensor { margin: 10px auto; max-width: 700px; }
+    #controls label, #sensor label { display: block; margin: 4px 0; font-size: 14px; }
+    #controls input[type=range] { width: 320px; vertical-align: middle; }
+    .val { display: inline-block; min-width: 50px; font-family: monospace; }
+    canvas { display: block; margin: 0 auto; }
+    #sensor input[type=text] { width: 360px; font-family: monospace; }
+    #sensor .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    #sensorStatus { padding: 2px 8px; border-radius: 4px; font-family: monospace; font-size: 13px; }
+    #sensorStatus.idle { background:#ccc; }
+    #sensorStatus.wait { background:#ffe680; }
+    #sensorStatus.ok   { background:#a8e6a3; }
+    #sensorStatus.err  { background:#ff9c9c; }
+    #accelReadout { font-family: monospace; }
+</style>
+
+<script src="./Utils/trackball-rotator.js"></script>
+<script src="./Utils/m4.js"></script>
+<script src="./shader.gpu"></script>
+<script src="./Model.js"></script>
+<script src="./StereoCamera.js"></script>
+<script src="./Texture.js"></script>
+<script src="./Audio.js"></script>
+<script src="./main.js"></script>
+
+</head>
+<body onload="init()">
+
+<h2>CGW — Spatial Audio (Variant 19: Highshelf Filter)</h2>
+<p id="message">
+  Tilt your phone to orbit the sound-source sphere around the (still) surface.
+  The yellow sphere shows where the audio source is in 3D space. Red/cyan glasses for the stereo effect.
+</p>
+
+<div id="audio">
+  <div class="row">
+    <label style="display:inline">Audio file (mp3/ogg):
+      <input id="audioFile" type="file" accept="audio/*">
+    </label>
+    <button id="btnPlay">Play</button>
+    <button id="btnStop">Stop</button>
+    <span id="audioStatus" class="status idle">no file</span>
+  </div>
+  <div class="row" style="margin-top:6px;">
+    <label style="display:inline">
+      <input id="filterEnable" type="checkbox" checked>
+      Enable Highshelf filter
+    </label>
+    <label style="display:inline">Frequency:
+      <input id="filterFreq" type="range" min="200" max="10000" step="50" value="2000">
+      <span class="val" id="filterFreqVal">2000 Hz</span>
+    </label>
+    <label style="display:inline">Gain:
+      <input id="filterGain" type="range" min="-24" max="24" step="0.5" value="12">
+      <span class="val" id="filterGainVal">+12 dB</span>
+    </label>
+  </div>
+  <div class="row" style="margin-top:6px;">
+    <label style="display:inline">Orbit radius:
+      <input id="orbitR" type="range" min="0.3" max="1.7" step="0.05" value="1.3">
+      <span class="val" id="orbitRVal">1.30</span>
+    </label>
+  </div>
+</div>
+
+<div id="sensor">
+  <div class="row">
+    <label style="display:inline">Sensor Server WS URL:
+      <input id="wsUrl" type="text"
+             value="ws://192.168.0.100:8080/sensor/connect?type=android.sensor.accelerometer">
+    </label>
+    <button onclick="connectSensor(document.getElementById('wsUrl').value)">Connect</button>
+    <button onclick="disconnectSensor()">Disconnect</button>
+    <span id="sensorStatus" class="status idle">idle</span>
+  </div>
+  <div class="row" style="margin-top:6px;">
+    <span>Accelerometer:</span>
+    <span id="accelReadout">—</span>
+  </div>
+</div>
+
+<div id="controls">
+  <label>Eye Separation:
+    <input id="eyeSep" type="range" min="0.0" max="2.0" step="0.01" value="0.7">
+    <span class="val" id="eyeSepVal">0.70</span>
+  </label>
+  <label>Field of View (rad):
+    <input id="fov" type="range" min="0.1" max="1.5" step="0.01" value="0.4">
+    <span class="val" id="fovVal">0.40</span>
+  </label>
+  <label>Near Clipping:
+    <input id="near" type="range" min="1.0" max="15.0" step="0.1" value="8.0">
+    <span class="val" id="nearVal">8.0</span>
+  </label>
+  <label>Convergence:
+    <input id="conv" type="range" min="2.0" max="40.0" step="0.1" value="14.0">
+    <span class="val" id="convVal">14.0</span>
+  </label>
+</div>
+
+<div id="canvas-holder">
+   <canvas width="600" height="600" id="webglcanvas" style="background-color:#000"></canvas>
+</div>
+
+<script>
+function bindStereoSlider(id, valId, fmt, apply) {
+    const s = document.getElementById(id), v = document.getElementById(valId);
+    const update = () => { v.textContent = fmt(parseFloat(s.value)); apply(parseFloat(s.value)); };
+    s.addEventListener('input', update);
+    // wait until stereoCam exists, then push initial values
+    const tryInit = () => { if (window.stereoCam) update(); else setTimeout(tryInit, 50); };
+    tryInit();
+}
+bindStereoSlider('eyeSep','eyeSepVal', x => x.toFixed(2), x => stereoCam.eyeSeparation       = x);
+bindStereoSlider('fov',   'fovVal',    x => x.toFixed(2), x => stereoCam.FOV                  = x);
+bindStereoSlider('near',  'nearVal',   x => x.toFixed(1), x => stereoCam.nearClippingDistance = x);
+bindStereoSlider('conv',  'convVal',   x => x.toFixed(1), x => stereoCam.convergence          = x);
+
+// ---- CGW audio UI ----
+function setAudioStatus(text, kind) {
+    const el = document.getElementById('audioStatus');
+    el.textContent = text;
+    el.className = 'status ' + (kind || 'idle');
+}
+
+document.getElementById('audioFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    setAudioStatus('decoding…', 'wait');
+    try {
+        const buf = await file.arrayBuffer();
+        await Audio_CGW.loadFromArrayBuffer(buf);
+        setAudioStatus('loaded: ' + file.name, 'ok');
+    } catch (e) {
+        setAudioStatus('decode error', 'err');
+        console.error(e);
+    }
+});
+
+document.getElementById('btnPlay').addEventListener('click', () => {
+    if (!Audio_CGW.buffer) { setAudioStatus('load a file first', 'err'); return; }
+    Audio_CGW.play();
+    setAudioStatus('playing', 'ok');
+});
+document.getElementById('btnStop').addEventListener('click', () => {
+    Audio_CGW.stop();
+    setAudioStatus('stopped', 'idle');
+});
+
+const filterEnable = document.getElementById('filterEnable');
+filterEnable.addEventListener('change', () => Audio_CGW.setFilterEnabled(filterEnable.checked));
+
+const filterFreq = document.getElementById('filterFreq');
+const filterFreqVal = document.getElementById('filterFreqVal');
+filterFreq.addEventListener('input', () => {
+    const v = parseFloat(filterFreq.value);
+    filterFreqVal.textContent = v + ' Hz';
+    Audio_CGW.setFilterFreq(v);
+});
+
+const filterGain = document.getElementById('filterGain');
+const filterGainVal = document.getElementById('filterGainVal');
+filterGain.addEventListener('input', () => {
+    const v = parseFloat(filterGain.value);
+    filterGainVal.textContent = (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB';
+    Audio_CGW.setFilterGain(v);
+});
+
+const orbitR = document.getElementById('orbitR');
+const orbitRVal = document.getElementById('orbitRVal');
+orbitR.addEventListener('input', () => {
+    const v = parseFloat(orbitR.value);
+    orbitRVal.textContent = v.toFixed(2);
+    window.orbitRadius = v;
+});
+</script>
+
+</body></html>

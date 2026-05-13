@@ -1,0 +1,559 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---- Encoding & language ----
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[english,ukrainian]{babel}
+
+% ---- Page geometry ----
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2cm]{geometry}
+
+% ---- Math, figures, links ----
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue}
+
+% ---- Code listings (JavaScript flavor) ----
+\usepackage{listings}
+\usepackage{xcolor}
+\definecolor{codegray}{rgb}{0.95,0.95,0.95}
+\definecolor{codecomment}{rgb}{0.30,0.55,0.30}
+\definecolor{codekw}{rgb}{0.10,0.10,0.65}
+\definecolor{codestr}{rgb}{0.65,0.15,0.15}
+
+\lstdefinelanguage{JavaScript}{
+  keywords={break,case,catch,const,continue,debugger,default,delete,do,
+            else,false,finally,for,function,if,in,instanceof,let,new,null,
+            of,return,switch,this,throw,true,try,typeof,var,void,while,with,
+            class,extends,super,export,import,from,async,await,yield,static},
+  ndkeywords={true,false,null,undefined,NaN,Infinity},
+  sensitive=true,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  string=[b]',
+  morestring=[b]"
+}
+
+\lstset{
+  language=JavaScript,
+  basicstyle=\ttfamily\small,
+  commentstyle=\color{codecomment}\itshape,
+  keywordstyle=\color{codekw}\bfseries,
+  stringstyle=\color{codestr},
+  backgroundcolor=\color{codegray},
+  breaklines=true,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=5pt,
+  xleftmargin=12pt,
+  showstringspaces=false,
+  frame=single,
+  framerule=0pt,
+  captionpos=b
+}
+
+\title{}
+\author{}
+\date{}
+
+\begin{document}
+
+% =====================================================================
+% TITLE PAGE
+% =====================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+
+    {\large НАЦІОНАЛЬНИЙ ТЕХНІЧНИЙ УНІВЕРСИТЕТ\par}
+    {\large УКРАЇНИ\par}
+    {\large <<КИЇВСЬКИЙ ПОЛІТЕХНІЧНИЙ ІНСТИТУТ ім.~Ігоря\par}
+    {\large СІКОРСЬКОГО>>\par}
+    \vspace{0.4cm}
+    {\large НАВЧАЛЬНО-НАУКОВИЙ ІНСТИТУТ АТОМНОЇ ТА\par}
+    {\large ТЕПЛОВОЇ ЕНЕРГЕТИКИ\par}
+
+    \vspace{2.0cm}
+
+    {\LARGE \textbf{МЕТОДИ ТА СИСТЕМИ}\par}
+    {\LARGE \textbf{ВІРТУАЛЬНОЇ РЕАЛЬНОСТІ}\par}
+
+    \vspace{0.8cm}
+
+    {\large РОЗРАХУНКОВО-ГРАФІЧНА РОБОТА\par}
+    \vspace{0.4cm}
+    {\large Просторове аудіо\par}
+    {\large Варіант 19\par}
+
+    \vfill
+
+    \begin{flushright}
+        \begin{tabular}{r}
+            Виконав студент 5--го курсу \\
+            групи ТР--51 мп \\
+            Лопатецький Михайло \\
+        \end{tabular}
+    \end{flushright}
+
+    \vfill
+    {\large Київ 2026\par}
+\end{titlepage}
+
+% =====================================================================
+% 1. ОПИС ЗАДАЧІ
+% =====================================================================
+\section{Опис задачі}
+
+\subsection{Передумови}
+Розрахунково-графічна робота (РГР) є інтеграційною роботою, що
+поєднує практичні завдання \textnumero 1 (анагліфне стереозображення
+з вебкам--ою у площині нульового паралаксу) та \textnumero 2
+(відчутний інтерфейс на основі акселерометра смартфона для керування
+орієнтацією 3D--моделі в реальному часі). Поточна робота розширює
+цей конвеєр додаванням 3D--позиційованого джерела звуку, положення
+якого керується даними того самого датчика смартфона.
+
+Варіант 19 передбачає використання \emph{шелфового фільтра високих
+частот} (\textit{highshelf}), реалізованого через інтерфейс
+\texttt{BiquadFilterNode} веб--аудіо API.
+
+\subsection{Постановка завдання}
+\begin{enumerate}
+    \item Використати кодову базу практичної роботи \textnumero 2.
+    \item Залишити рендеровану поверхню нерухомою; натомість обертати
+          джерело звуку навколо геометричного центру поверхні засобами
+          відчутного інтерфейсу (нахилами смартфона).
+    \item Програвати звуковий файл у форматі \texttt{.mp3} або
+          \texttt{.ogg}, причому просторове положення джерела
+          контролюється користувачем.
+    \item Візуалізувати положення джерела звуку у вигляді сфери,
+          намальованої в тій самій сцені.
+    \item Додати звуковий фільтр (\texttt{BiquadFilterNode}) відповідно
+          до варіанту --- у цьому випадку \emph{highshelf}--фільтр ---
+          з прапорцем для його ввімкнення/вимкнення та параметрами,
+          що змінюються під час виконання.
+    \item Підготувати цифровий звіт (цей документ).
+\end{enumerate}
+
+\subsection{Здача роботи}
+Повний вихідний код знаходиться у гілці \texttt{CGW} GitHub--репозиторію
+проєкту разом із цим звітом.
+
+\newpage
+
+% =====================================================================
+% 2. ТЕОРІЯ
+% =====================================================================
+\section{Теоретичні відомості}
+
+\subsection{Web Audio API та звуковий граф}
+Web Audio API оголошує орієнтований ациклічний граф із вершинами типу
+\texttt{AudioNode}, через які проходять звукові вибірки. Кожен вузол
+виконує певне перетворення. Мінімальний конвеєр для просторового
+відтворення поєднує джерело вибірок, регулятор гучності, опційний
+фільтр, просторовий панер та вихідний пункт призначення:
+\[
+\boxed{\text{BufferSource} \rightarrow \text{Gain} \rightarrow
+       \text{BiquadFilter} \rightarrow \text{Panner} \rightarrow
+       \text{Destination}}
+\]
+Граф будується одноразово; перемикання фільтра здійснюється
+перепідключенням ребер замість перестворення вузлів. Контекст
+\texttt{AudioContext}, що володіє графом, має бути запущений у
+відповідь на жест користувача (вибір файлу, натискання кнопки)
+для задоволення політик автозапуску браузера.
+
+\subsection{PannerNode та HRTF--панорамування}
+\texttt{PannerNode} моделює джерело звуку як точку у 3D--просторі.
+За заданого слухача (за замовчуванням розташованого в початку
+координат) та джерела у позиції $\mathbf{p}=(x,y,z)$ панер обчислює
+поканальні затримки, ослаблення та фільтрації, що імітують
+сприйняття реальним вухом. Якщо властивість \texttt{panningModel}
+встановлено в \texttt{HRTF}, з сигналом проводиться згортка з
+передаточною функцією голови (head--related transfer function), що
+створює переконливу 3D--ілюзію при прослуховуванні в навушниках.
+
+Затухання за відстанню задається оберненою моделлю:
+\[
+g(d)=\frac{d_\text{ref}}{d_\text{ref} + r(\max(d, d_\text{ref}) - d_\text{ref})},
+\]
+де $d$ --- евклідова відстань від слухача до джерела,
+$d_\text{ref}$ --- референсна відстань, $r$ --- коефіцієнт спаду.
+
+\subsection{BiquadFilterNode --- шелфовий фільтр високих частот}
+Біквадратний фільтр --- це рекурсивний фільтр другого порядку (IIR),
+описаний передаточною функцією
+\[
+H(z) = \frac{b_0 + b_1 z^{-1} + b_2 z^{-2}}{a_0 + a_1 z^{-1} + a_2 z^{-2}}.
+\]
+Для типу \emph{highshelf} із кутовою частотою $f_0$ та підсиленням
+$G$ (у дБ) фільтр застосовує плоский підйом або спад до всіх частот
+вище $f_0$, з плавним переходом, центрованим на куті. Визначивши
+$A = 10^{G/40}$ та $\omega_0 = 2\pi f_0 / f_s$, отримуємо коефіцієнти:
+\[
+\begin{aligned}
+b_0 &= A\left[(A+1)+(A-1)\cos\omega_0 + 2\sqrt{A}\,\alpha\right], \\
+b_1 &= -2A\left[(A-1)+(A+1)\cos\omega_0\right],                  \\
+b_2 &= A\left[(A+1)+(A-1)\cos\omega_0 - 2\sqrt{A}\,\alpha\right], \\
+a_0 &= (A+1)-(A-1)\cos\omega_0 + 2\sqrt{A}\,\alpha,               \\
+a_1 &= 2\left[(A-1)-(A+1)\cos\omega_0\right],                    \\
+a_2 &= (A+1)-(A-1)\cos\omega_0 - 2\sqrt{A}\,\alpha,
+\end{aligned}
+\]
+з $\alpha = \sin\omega_0/(2 Q)$ для деякого фактора якості $Q$.
+Додатне підсилення підкреслює високі частоти; від'ємне --- послаблює їх.
+
+\newpage
+
+\subsection{Орієнтація з акселерометра (тільт)}
+Апаратний акселерометр смартфона в стані спокою вимірює вектор
+гравітації $\mathbf{g}_d=(g_x,g_y,g_z)$ у локальній системі координат
+пристрою. Оскільки це єдиний вектор, він задає лише два ступені
+свободи (тангаж і крен); компонента рискання залишається
+неспостережуваною.
+
+Нехай $\hat{\mathbf{g}}=\mathbf{g}_d / \|\mathbf{g}_d\|$ та
+$\hat{\mathbf{v}} = -\hat{\mathbf{g}}$ --- напрямок <<вгору>> у
+світовій системі координат, що відповідає виміряній гравітації.
+Орієнтація пристрою відновлюється як обертання $R$, що відображає
+світовий вектор $\mathbf{u}=(0,1,0)$ у $\hat{\mathbf{v}}$:
+\[
+R = \texttt{axisAngle}\bigl(\hat{\mathbf{u}}\times\hat{\mathbf{v}},\;
+       \mathrm{atan2}(\|\hat{\mathbf{u}}\times\hat{\mathbf{v}}\|,\;
+                      \hat{\mathbf{u}}\cdot\hat{\mathbf{v}})\bigr).
+\]
+Ця матриця обертання потім застосовується до фіксованого вектора
+орбіти $(0,\,0,\,R_o)$ для отримання положення джерела звуку у
+просторі моделі: $\mathbf{p}_\text{model}=R\cdot(0,0,R_o)^\top$,
+де $R_o$ --- радіус орбіти, що регулюється користувачем.
+
+\subsection{Перенесення координат до слухача}
+Аудіо--панер очікує положення в системі координат слухача. Після
+обчислення положення в просторі моделі до $\mathbf{p}_\text{model}$
+застосовуються ті самі камерні перетворення, що і до вершин поверхні,
+що дає $\mathbf{p}_\text{eye}$, яке щокадру передається до
+\texttt{panner.positionX/Y/Z}.
+
+\newpage
+
+% =====================================================================
+% 3. ДЕТАЛІ РЕАЛІЗАЦІЇ
+% =====================================================================
+\section{Деталі реалізації}
+
+\subsection{Структура проєкту}
+Проєкт складається з таких файлів у папці \texttt{CGW/} репозиторію:
+\begin{itemize}
+    \item \texttt{index.html} --- розмітка інтерфейсу зі слайдерами, прапорцями та WebGL--канвасом.
+    \item \texttt{main.js} --- точка входу застосунку, цикл рендеру, обробка сенсора, обчислення положення джерела.
+    \item \texttt{Audio.js} --- побудова веб--аудіо--графа та керування ним під час виконання.
+    \item \texttt{Model.js} --- побудовники параметричної поверхні, чотирикутника під вебкамеру та сферичного меша.
+    \item \texttt{StereoCamera.js} --- асиметричний стерео--фрустум (успадковано з ПР \textnumero 1).
+    \item \texttt{Texture.js} --- завантажувачі текстур.
+    \item \texttt{shader.gpu} --- джерельні коди вершинного та фрагментного шейдерів.
+    \item \texttt{Utils/m4.js}, \texttt{Utils/trackball-rotator.js} --- математичні допоміжні модулі та керування мишею.
+\end{itemize}
+
+\subsection{Побудова аудіо--графа}
+Граф будується одноразово при першій взаємодії користувача зі
+сторінкою у функції \texttt{Audio.ensureCtx()}.
+
+\begin{lstlisting}[caption={Audio.js --- створення вузлів}]
+// Audio.js
+const AC = window.AudioContext || window.webkitAudioContext;
+this.ctx = new AC();
+
+this.gain   = this.ctx.createGain();
+this.filter = this.ctx.createBiquadFilter();
+this.filter.type            = 'highshelf';   // Variant 19
+this.filter.frequency.value = this.filterFreq;
+this.filter.gain.value      = this.filterGain;
+
+this.panner = this.ctx.createPanner();
+this.panner.panningModel  = 'HRTF';
+this.panner.distanceModel = 'inverse';
+this.panner.refDistance   = 1.0;
+
+this.rewire();
+this.panner.connect(this.ctx.destination);
+\end{lstlisting}
+
+\subsection{Увімкнення та вимкнення фільтра}
+Фільтр перемикається перепідключенням ребер графа без перестворення
+жодного вузла, тому відтворення не переривається:
+
+\begin{lstlisting}[caption={Audio.js --- rewire()}]
+// Audio.js
+rewire() {
+    try { this.gain.disconnect();   } catch(_) {}
+    try { this.filter.disconnect(); } catch(_) {}
+
+    if (this.filterEnabled) {
+        this.gain.connect(this.filter);
+        this.filter.connect(this.panner);
+    } else {
+        this.gain.connect(this.panner);
+    }
+}
+\end{lstlisting}
+
+\newpage
+
+\subsection{Положення джерела від нахилу телефона}
+Потік даних акселерометра надходить через WebSocket від додатку
+Sensor Server APK на телефоні. Для кожного повідомлення обчислюється
+матриця обертання нахилу і зберігається; цикл рендеру читає її
+щокадру.
+
+\begin{lstlisting}[caption={main.js --- вектор гравітації у матрицю обертання}]
+// main.js
+function buildTiltMatrixFromAccel(ax, ay, az) {
+    const len = Math.hypot(ax, ay, az);
+    const gx = ax/len, gy = ay/len, gz = az/len;
+    const vx = -gx, vy = -gy, vz = -gz;        // -gravity
+    const dot = vy;                            // (0,1,0) . v
+    const cx = vz, cy = 0, cz = -vx;           // (0,1,0) x v
+    const sLen = Math.hypot(cx, cy, cz);
+    const angle = Math.atan2(sLen, dot);
+    return m4.axisRotation([cx/sLen, cy/sLen, cz/sLen], angle);
+}
+\end{lstlisting}
+
+\subsection{Малювання сфери--джерела}
+У циклі рендеру матриця нахилу застосовується до базового вектора
+орбіти, що дає положення сфери у просторі моделі. Та сама модель--вью
+матриця, що малює поверхню, малює і сферу; панер оновлюється
+положенням у системі координат ока перед стерео--проходами.
+
+\begin{lstlisting}[caption={main.js --- положення джерела та оновлення панера}]
+// main.js (inside draw())
+const tilt = sensorOrientation || m4.identity();
+const srcModelPos = m4.transformPoint(tilt, [0, 0, window.orbitRadius]);
+const sphereLocal = m4.translation(
+        srcModelPos[0], srcModelPos[1], srcModelPos[2]);
+
+const cycView = m4.multiply(translateToPointZero,
+                m4.multiply(rotateToPointZero, modelView));
+window.sourcePosEye = m4.transformPoint(cycView, srcModelPos);
+Audio_CGW.setSourcePosition(window.sourcePosEye[0],
+                            window.sourcePosEye[1],
+                            window.sourcePosEye[2]);
+\end{lstlisting}
+
+\subsection{Елементи інтерфейсу}
+HTML--сторінка надає поле вибору локального аудіо--файла, кнопки Play
+та Stop, прапорець для увімкнення highshelf--фільтра, два слайдери для
+частоти та підсилення фільтра, а також слайдер радіуса орбіти. Усі
+параметри в реальному часі віддзеркалюються у відповідних
+властивостях Web Audio--вузлів через обробники
+\texttt{addEventListener('input', ...)}.
+
+\newpage
+
+% =====================================================================
+% 4. ІНСТРУКЦІЯ КОРИСТУВАЧА
+% =====================================================================
+\section{Інструкція користувача}
+
+\subsection{Необхідне обладнання}
+\begin{itemize}
+    \item Ноутбук або стаціонарний ПК із сучасним браузером (Chrome / Firefox / Edge), вебкамерою та навушниками.
+    \item Смартфон на Android із встановленим додатком \emph{Sensor Server}.
+    \item Обидва пристрої в одній Wi--Fi мережі (без ізоляції клієнтів).
+    \item Червоно--блакитні анагліфні окуляри для перегляду стерео--ефекту.
+    \item Один файл \texttt{.mp3} або \texttt{.ogg}.
+\end{itemize}
+
+\subsection{Запуск застосунку}
+\begin{enumerate}
+    \item Відкрити термінал у директорії \texttt{CGW/}.
+    \item Запустити локальний HTTP--сервер, наприклад:
+\begin{verbatim}
+python -m http.server 8000
+\end{verbatim}
+    \item У браузері перейти за адресою \url{http://localhost:8000/} і дозволити доступ до камери, коли з'явиться запит.
+\end{enumerate}
+
+\subsection{Підключення смартфона}
+\begin{enumerate}
+    \item Запустити \emph{Sensor Server} на телефоні та натиснути \textbf{Start}.
+    \item Запам'ятати WebSocket--адресу, що показує додаток, наприклад \texttt{ws://192.168.0.42:8080}.
+    \item У вебінтерфейсі вставити цю адресу у поле \emph{Sensor Server WS URL}, залишивши шлях
+          \verb|/sensor/connect?type=android.sensor.accelerometer|.
+    \item Натиснути \textbf{Connect}. Індикатор статусу стає зеленим, і живі показники \texttt{ax/ay/az} починають оновлюватись.
+\end{enumerate}
+
+\subsection{Опис елементів керування}
+\begin{itemize}
+    \item \textbf{Audio file (mp3/ogg)} --- поле вибору файла для відтворення.
+    \item \textbf{Play / Stop} --- запуск або зупинка програвання (під час програвання --- з повтором).
+    \item \textbf{Enable Highshelf filter} --- увімкнути/вимкнути BiquadFilterNode у графі.
+    \item \textbf{Frequency} --- кутова частота шелфу, 200--10\,000 Гц.
+    \item \textbf{Gain} --- величина підсилення/послаблення вище кута, від $-24$ до $+24$ дБ.
+    \item \textbf{Orbit radius} --- відстань джерела від центра поверхні.
+    \item \textbf{Eye Separation / FOV / Near / Convergence} --- чотири параметри стерео--камери з ПР \textnumero 1.
+    \item \textbf{Перетягування мишею} --- обертає всю сцену навколо центру.
+\end{itemize}
+
+\newpage
+
+\subsection{Скріншот застосунку}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.95\linewidth]{screenshot1.png}
+    \caption{Головний інтерфейс: керування аудіо, панель підключення до
+             сенсора смартфона, чотири слайдери стерео--камери та
+             WebGL--канвас із анагліфною поверхнею (червоно--блакитна)
+             поверх потоку з вебкамери та жовтою сферою--джерелом
+             звуку у нижній частині.}
+    \label{fig:main}
+\end{figure}
+
+Знімок екрана на рис.~\ref{fig:main} показує застосунок у його типовому
+стані одразу після запуску сторінки. Поверхня рендериться в
+анагліфному червоно--блакитному стерео та накладається поверх потоку
+з вебкамери, що знаходиться у площині нульового паралаксу позаду неї.
+Жовта сфера представляє положення джерела звуку у 3D--просторі;
+на цьому знімку смартфон ще не підключено (індикатор статусу:
+\texttt{idle}), тому джерело перебуває у позиції за замовчуванням,
+визначеній одиничною матрицею нахилу. Після натискання користувачем
+кнопки \emph{Connect} сфера починає обертатися навколо центру
+поверхні у відповідь на показники акселерометра пристрою.
+
+\subsection{Перевірка просторового аудіо}
+Одягніть навушники, покладіть телефон рівно на стіл та запустіть
+відтворення. Нахиліть телефон ліворуч --- звук має локалізуватися
+в лівому вусі, а жовта сфера на екрані --- зміститися ліворуч.
+Нахиліть телефон уперед --- сфера зміщується в глибину, а гучність
+сприймається меншою.
+
+\newpage
+
+% =====================================================================
+% 5. ФРАГМЕНТ ВИХІДНОГО КОДУ
+% =====================================================================
+\section{Фрагмент вихідного коду}
+
+\subsection{Audio.js (ядро Web Audio--конвеєра)}
+\begin{lstlisting}[caption={Audio.js --- вибрані фрагменти}]
+// Audio.js
+const Audio = {
+    ctx: null, buffer: null, source: null,
+    gain: null, filter: null, panner: null,
+    filterEnabled: true,
+    filterFreq: 2000.0, filterGain: 12.0,
+
+    ensureCtx() {
+        if (this.ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+
+        this.gain = this.ctx.createGain();
+        this.gain.gain.value = 1.0;
+
+        this.filter = this.ctx.createBiquadFilter();
+        this.filter.type            = 'highshelf';
+        this.filter.frequency.value = this.filterFreq;
+        this.filter.gain.value      = this.filterGain;
+
+        this.panner = this.ctx.createPanner();
+        this.panner.panningModel  = 'HRTF';
+        this.panner.distanceModel = 'inverse';
+        this.panner.refDistance   = 1.0;
+        this.panner.rolloffFactor = 1.0;
+
+        this.rewire();
+        this.panner.connect(this.ctx.destination);
+    },
+
+    async loadFromArrayBuffer(arrayBuf) {
+        this.ensureCtx();
+        this.buffer = await this.ctx.decodeAudioData(arrayBuf);
+    },
+
+    play() {
+        if (!this.ctx || !this.buffer) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (this.source) { try { this.source.stop(); } catch(_) {} }
+        this.source = this.ctx.createBufferSource();
+        this.source.buffer = this.buffer;
+        this.source.loop = true;
+        this.source.connect(this.gain);
+        this.source.start(0);
+    },
+
+    setSourcePosition(x, y, z) {
+        if (!this.panner) return;
+        if (this.panner.positionX) {
+            this.panner.positionX.value = x;
+            this.panner.positionY.value = y;
+            this.panner.positionZ.value = z;
+        } else {
+            this.panner.setPosition(x, y, z);
+        }
+    }
+};
+\end{lstlisting}
+
+\newpage
+
+\subsection{main.js (обробка сенсора та позиція джерела)}
+\begin{lstlisting}[caption={main.js --- WebSocket акселерометра та матриця нахилу}]
+// main.js
+function connectSensor(url) {
+    sensorWS = new WebSocket(url);
+    sensorWS.onmessage = (ev) => {
+        const data = JSON.parse(ev.data);
+        const v = data.values;
+        if (v && v.length >= 3) {
+            sensorOrientation = buildTiltMatrixFromAccel(v[0], v[1], v[2]);
+            document.getElementById('accelReadout').textContent =
+                `ax=${v[0].toFixed(2)}  ay=${v[1].toFixed(2)}  az=${v[2].toFixed(2)}`;
+        }
+    };
+}
+
+function buildTiltMatrixFromAccel(ax, ay, az) {
+    const len = Math.hypot(ax, ay, az);
+    if (len < 1e-6) return m4.identity();
+    const gx = ax/len, gy = ay/len, gz = az/len;
+    const vx = -gx, vy = -gy, vz = -gz;
+    const dot = vy;
+    const cx = vz, cy = 0, cz = -vx;
+    const sLen = Math.hypot(cx, cy, cz);
+    if (sLen < 1e-6) {
+        return dot > 0 ? m4.identity() : m4.axisRotation([1,0,0], Math.PI);
+    }
+    const angle = Math.atan2(sLen, dot);
+    return m4.axisRotation([cx/sLen, cy/sLen, cz/sLen], angle);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={main.js --- фрагмент циклу рендеру для аудіо--джерела}]
+// main.js (inside draw())
+const tilt = sensorOrientation || m4.identity();
+const srcModelPos = m4.transformPoint(tilt, [0, 0, window.orbitRadius]);
+const sphereLocal = m4.translation(
+        srcModelPos[0], srcModelPos[1], srcModelPos[2]);
+
+const cycView = m4.multiply(translateToPointZero,
+                m4.multiply(rotateToPointZero, modelView));
+window.sourcePosEye = m4.transformPoint(cycView, srcModelPos);
+if (window.Audio_CGW) {
+    Audio_CGW.setSourcePosition(
+        window.sourcePosEye[0],
+        window.sourcePosEye[1],
+        window.sourcePosEye[2]);
+}
+
+// ... left/right eye passes draw the surface, then:
+gl.disable(gl.POLYGON_OFFSET_FILL);
+gl.uniformMatrix4fv(shProgram.iModelViewMatrix, false,
+    m4.multiply(matAccum2, sphereLocal));
+gl.uniform4fv(shProgram.iColor, sphereColor);
+sphere.Draw();
+\end{lstlisting}
+
+\end{document}
