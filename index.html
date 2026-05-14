@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Control Task — AR with PA#1 Surface</title>
+<style>
+  body { margin: 0; overflow: hidden; font-family: sans-serif; background: #000; }
+  /* AR.js places its video element behind everything; canvas overlays it */
+  .arjs-loader {
+    height: 100%; width: 100%;
+    position: absolute; top: 0; left: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 9999;
+    display: flex; justify-content: center; align-items: center;
+  }
+  .arjs-loader div {
+    text-align: center; font-size: 1.25em; color: white;
+  }
+  #info {
+    position: absolute; top: 8px; left: 8px;
+    color: #fff; font-size: 12px; z-index: 10;
+    text-shadow: 0 0 4px #000;
+    background: rgba(0,0,0,0.4); padding: 6px 10px; border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="arjs-loader"><div>Loading, please allow camera access…</div></div>
+
+<div id="info">
+  Control Task — point camera at the printed marker.<br>
+  Marker file: <code>marker/pattern-marker.patt</code>
+</div>
+
+<!-- three.js + AR.js (AR-js-org fork) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://raw.githack.com/AR-js-org/AR.js/master/three.js/build/ar-threex.js"></script>
+
+<script src="./surface.js"></script>
+<script src="./main.js"></script>
+
+</body>
+</html>
